@@ -1,0 +1,4 @@
+dataset,model,threshold,recall,precision,missed_cases,false_alarms,test_patients
+Heart,Logistic Regression,0.25,1.0,0.7,0,12,61
+Diabetes,SVM,0.15,0.9444,0.505,3,50,154
+Breast Cancer,Logistic Regression,0.18,0.9762,0.9111,1,4,114
