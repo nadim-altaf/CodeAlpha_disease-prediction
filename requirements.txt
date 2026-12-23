@@ -4,5 +4,5 @@ scikit-learn>=1.6,<2
 xgboost>=2.1
 matplotlib
 joblib
-streamlit>=1.40
+streamlit>=1.50
 pytest

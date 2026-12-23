@@ -27,7 +27,7 @@ def test_diabetes_zeros_become_missing():
 @pytest.mark.parametrize("disease", ["Heart disease", "Diabetes", "Breast cancer"])
 def test_app_predicts(disease):
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
-    app.selectbox[0].select(disease).run()
+    app.sidebar.radio[0].set_value(disease).run()
     app.button[0].click().run()
     assert not app.exception
-    assert app.metric[0].value.endswith("%")
+    assert any("Model risk score" in m.value for m in app.markdown)

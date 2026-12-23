@@ -7,6 +7,8 @@ import sklearn
 import streamlit as st
 
 HERE = Path(__file__).parent
+DATASETS = {"Heart disease": "Heart", "Diabetes": "Diabetes",
+            "Breast cancer": "Breast Cancer"}
 FILES = {"Heart disease": "model_heart.joblib", "Diabetes": "model_diabetes.joblib",
          "Breast cancer": "model_breast_cancer.joblib"}
 LABELS = {
@@ -40,9 +42,68 @@ def label(col):
     return LABELS.get(col, col.capitalize())
 
 
-st.title("Disease Prediction")
-st.warning("Student project. Not a medical diagnosis.")
-disease = st.selectbox("Disease", list(FILES))
+def field(box, disease, X, col):
+    """Draw one input and return its value."""
+    seen = X[col].dropna()
+    key = f"{disease}-{col}"
+    if col in CHOICES:
+        options = list(CHOICES[col])
+        return box.selectbox(label(col), options, key=key,
+                             index=options.index(seen.mode()[0]),
+                             format_func=CHOICES[col].get)
+    # Often-missing measurements start blank instead of at a made-up value
+    blank = X[col].isna().mean() > 0.02
+    kind = int if col in WHOLE else float
+    return box.number_input(label(col), min_value=kind(0), key=key,
+                            value=None if blank else kind(round(seen.median(), 4)),
+                            placeholder="not measured",
+                            format="%d" if kind is int else "%.4g")
+
+
+def groups(X):
+    """Split the inputs into tabs so long forms stay readable."""
+    if "mean radius" in X.columns:
+        return {"Average values": [c for c in X.columns if c.startswith("mean ")],
+                "Variation": [c for c in X.columns if c.endswith(" error")],
+                "Largest values": [c for c in X.columns if c.startswith("worst ")]}
+    if "cp" in X.columns:
+        personal = ["age", "sex", "cp", "exang"]
+        tests = [c for c in X.columns if c not in personal]
+        return {"Patient and symptoms": personal, "Test results": tests}
+    return {"Patient details": list(X.columns)}
+
+
+st.set_page_config(page_title="Disease Prediction", page_icon="🩺", layout="wide")
+st.markdown("""
+<style>
+.block-container {padding-top: 3.5rem; max-width: 1150px;}
+.hero {background: linear-gradient(120deg, #0f4c5c, #0f766e); color: #fff;
+       padding: 1.6rem 2rem; border-radius: 16px; margin-bottom: 1.2rem;}
+.hero h1 {color: #fff; font-size: 1.9rem; margin: 0; padding: 0;}
+.hero p {margin: .35rem 0 0; opacity: .9;}
+.result {background: #fff; border-radius: 14px; padding: 1.3rem 1.5rem;
+         border: 1px solid #dde5e8; border-top: 6px solid var(--tone);}
+.result .score {font-size: 3rem; font-weight: 700; color: var(--tone); line-height: 1.1;}
+.result .status {font-weight: 600; margin-bottom: .9rem;}
+.bar {position: relative; height: 10px; border-radius: 6px; background: #e6edef;}
+.bar div {height: 100%; border-radius: 6px; background: var(--tone);}
+.bar span {position: absolute; top: -4px; width: 3px; height: 18px; background: #17252a;}
+.factor {font-size: .9rem; margin-bottom: .7rem; --tone: #0f766e;}
+.factor .bar {margin-top: .25rem;}
+.note {font-size: .85rem; color: #52666e; margin-top: .8rem;}
+</style>
+<div class="hero">
+  <h1>Disease Prediction</h1>
+  <p>Estimate the risk of heart disease, diabetes and breast cancer from patient data.</p>
+</div>
+""", unsafe_allow_html=True)
+
+with st.sidebar:
+    st.subheader("Choose a test")
+    disease = st.radio("Disease", list(FILES), label_visibility="collapsed")
+    st.divider()
+    st.warning("Student project. Not a medical diagnosis.")
+
 path = HERE / FILES[disease]
 if not path.exists():
     st.error("No saved model yet. Run: python disease_prediction.py")
@@ -52,51 +113,96 @@ if bundle.get("sklearn") != sklearn.__version__:
     st.error("This model was saved with a different library version. Retrain it first.")
     st.stop()
 X = bundle["features"]
-if disease == "Diabetes":
-    st.caption("Trained only on Pima women aged 21 and over.")
-st.caption(f"Model: {bundle['name']}. Data: {bundle['source']}. Fields start at typical "
-           "values; replace them with the patient’s. Leave blank what was not measured.")
 
-with st.form(disease):
-    values, columns = {}, st.columns(2 if len(X.columns) < 20 else 3)
-    for i, col in enumerate(X.columns):
-        box = columns[i % len(columns)]
-        seen = X[col].dropna()
-        key = f"{disease}-{col}"
-        if col in CHOICES:
-            options = list(CHOICES[col])
-            values[col] = box.selectbox(label(col), options, key=key,
-                                        index=options.index(seen.mode()[0]),
-                                        format_func=CHOICES[col].get)
-            continue
-        # Often-missing measurements start blank instead of at a made-up value
-        blank = X[col].isna().mean() > 0.02
-        kind = int if col in WHOLE else float
-        values[col] = box.number_input(
-            label(col), min_value=kind(0), key=key,
-            value=None if blank else kind(round(seen.median(), 4)),
-            placeholder="not measured",
-            format="%d" if kind is int else "%.4g")
-    submitted = st.form_submit_button("Predict")
+results = pd.read_csv(HERE / "results.csv")
+screening = pd.read_csv(HERE / "screening.csv")
+results = results[results.dataset == DATASETS[disease]]
+tuned = screening[(screening.dataset == DATASETS[disease])
+                  & (screening.threshold_type == "tuned")].iloc[0]
+auc = results[results.model == "Selected"].auc.iloc[0]
 
-if submitted:
-    row = pd.DataFrame([values], columns=X.columns).astype(float)
-    outside = [label(c) for c in X.columns if c not in CHOICES
-               and pd.notna(row[c][0]) and not X[c].min() <= row[c][0] <= X[c].max()]
-    if outside:
-        st.warning("Outside the range seen in training, so the score is unreliable: "
-                   + ", ".join(outside))
-    prob = bundle["model"].predict_proba(row)[0, 1]
-    st.metric("Model risk score", f"{prob:.0%}")
-    if prob >= bundle["threshold"]:
-        st.error("Flagged: follow up with a doctor.")
-    else:
-        st.info("Not flagged. This does not rule out disease.")
-    st.caption(f"Flagging threshold: {bundle['threshold']:.0%}. It is set low to miss "
-               "fewer cases, so many flagged people do not have the disease.")
+cards = st.columns(4)
+for box, (title, value) in zip(cards, [
+        ("Model", bundle["name"]), ("ROC-AUC", f"{auc:.3f}"),
+        ("Cases caught (recall)", f"{tuned.recall:.0%}"),
+        ("Correct flags (precision)", f"{tuned.precision:.0%}")]):
+    with box.container(border=True):
+        st.caption(title)
+        st.markdown(f"**{value}**")
 
-with st.expander("What this model relies on most"):
-    top = bundle["importance"].sort_values(ascending=False).head(6)
-    st.bar_chart(top.rename(index=label), horizontal=True)
-    st.caption("Drop in ROC-AUC when a field is shuffled. This describes the model "
-               "overall, not this patient, and does not show cause.")
+predict_tab, model_tab, about_tab = st.tabs(["Predict", "Model performance", "About"])
+
+with predict_tab:
+    if disease == "Diabetes":
+        st.info("This model was trained only on Pima women aged 21 and over.")
+    st.caption("Fields start at typical values. Replace them with the patient\u2019s values "
+               "and leave blank what was not measured.")
+    left, right = st.columns([2, 1], gap="large")
+    with left, st.form(disease):
+        values = {}
+        sections = groups(X)
+        for tab, cols in zip(st.tabs(list(sections)), sections.values()):
+            boxes = tab.columns(2)
+            for i, col in enumerate(cols):
+                values[col] = field(boxes[i % 2], disease, X, col)
+        submitted = st.form_submit_button("Predict risk", type="primary",
+                                          width="stretch")
+    with right:
+        if not submitted:
+            with st.container(border=True):
+                st.markdown("**Result**")
+                st.write("Fill in the details and press **Predict risk**.")
+        else:
+            row = pd.DataFrame([values], columns=X.columns).astype(float)
+            outside = [label(c) for c in X.columns if c not in CHOICES
+                       and pd.notna(row[c][0])
+                       and not X[c].min() <= row[c][0] <= X[c].max()]
+            prob = bundle["model"].predict_proba(row)[0, 1]
+            cut = bundle["threshold"]
+            flagged = prob >= cut
+            tone = "#b42318" if flagged else "#0f766e"
+            status = ("Flagged: follow up with a doctor" if flagged
+                      else "Not flagged")
+            st.markdown(f"""
+<div class="result" style="--tone: {tone}">
+  <div>Model risk score</div>
+  <div class="score">{prob:.0%}</div>
+  <div class="status">{status}</div>
+  <div class="bar"><div style="width: {prob:.0%}"></div>
+    <span style="left: {cut:.0%}"></span></div>
+  <div class="note">The black line is the flagging level ({cut:.0%}). It is set low to
+  miss fewer cases, so many flagged people do not have the disease. A result that is
+  not flagged does not rule out disease.</div>
+</div>""", unsafe_allow_html=True)
+            if outside:
+                st.warning("Outside the range seen in training, so the score is "
+                           "unreliable: " + ", ".join(outside))
+
+with model_tab:
+    left, right = st.columns(2, gap="large")
+    with left:
+        st.markdown("**Algorithms compared**")
+        table = results[results.model != "Selected"][["model", "auc", "brier"]]
+        table.columns = ["Algorithm", "ROC-AUC", "Brier score"]
+        st.dataframe(table, hide_index=True, width="stretch")
+        st.caption("Higher ROC-AUC is better. Lower Brier score is better.")
+    with right:
+        st.markdown("**Most important inputs**")
+        top = bundle["importance"].sort_values(ascending=False).head(6)
+        largest = max(top.max(), 1e-9)
+        st.markdown("".join(
+            f'<div class="factor">{label(name)}<div class="bar">'
+            f'<div style="width: {max(value, 0) / largest:.0%}"></div></div></div>'
+            for name, value in top.items()), unsafe_allow_html=True)
+        st.caption("How much ROC-AUC drops when an input is shuffled. "
+                   "This does not show cause.")
+
+with about_tab:
+    st.markdown(f"""
+**Data:** {bundle['source']}, {len(X)} patients.
+
+**Method:** Logistic Regression, SVM, Random Forest and XGBoost are compared using
+nested cross-validation.
+
+**Limits:** the dataset is small and the model has not been clinically validated.
+""")
