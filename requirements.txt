@@ -1,7 +1,8 @@
-pandas
+pandas>=2.2
 numpy
-scikit-learn<1.11
-xgboost
+scikit-learn>=1.6,<2
+xgboost>=2.1
 matplotlib
 joblib
-streamlit
+streamlit>=1.40
+pytest

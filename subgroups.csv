@@ -1,0 +1,3 @@
+dataset,group,patients,positives,recall,false_alarm_rate
+Heart,female,96,24,0.8889,0.2546
+Heart,male,207,114,0.9503,0.5197
