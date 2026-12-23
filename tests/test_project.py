@@ -28,6 +28,6 @@ def test_diabetes_zeros_become_missing():
 def test_app_predicts(disease):
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
     app.sidebar.radio[0].set_value(disease).run()
-    app.button[0].click().run()
+    next(b for b in app.button if b.label == "Predict risk").click().run()
     assert not app.exception
     assert any("Model risk score" in m.value for m in app.markdown)

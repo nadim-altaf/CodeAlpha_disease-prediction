@@ -90,6 +90,7 @@ st.markdown("""
 .bar span {position: absolute; top: -4px; width: 3px; height: 18px; background: #17252a;}
 .factor {font-size: .9rem; margin-bottom: .7rem; --tone: #0f766e;}
 .factor .bar {margin-top: .25rem;}
+.st-key-footer {position: fixed; bottom: 1rem; width: 15rem;}
 .note {font-size: .85rem; color: #52666e; margin-top: .8rem;}
 </style>
 <div class="hero">
@@ -121,64 +122,62 @@ tuned = screening[(screening.dataset == DATASETS[disease])
                   & (screening.threshold_type == "tuned")].iloc[0]
 auc = results[results.model == "Selected"].auc.iloc[0]
 
-cards = st.columns(4)
-for box, (title, value) in zip(cards, [
-        ("Model", bundle["name"]), ("ROC-AUC", f"{auc:.3f}"),
-        ("Cases caught (recall)", f"{tuned.recall:.0%}"),
-        ("Correct flags (precision)", f"{tuned.precision:.0%}")]):
-    with box.container(border=True):
-        st.caption(title)
-        st.markdown(f"**{value}**")
-
-predict_tab, model_tab, about_tab = st.tabs(["Predict", "Model performance", "About"])
-
-with predict_tab:
-    if disease == "Diabetes":
-        st.info("This model was trained only on Pima women aged 21 and over.")
-    st.caption("Fields start at typical values. Replace them with the patient\u2019s values "
-               "and leave blank what was not measured.")
-    left, right = st.columns([2, 1], gap="large")
-    with left, st.form(disease):
-        values = {}
-        sections = groups(X)
-        for tab, cols in zip(st.tabs(list(sections)), sections.values()):
-            boxes = tab.columns(2)
-            for i, col in enumerate(cols):
-                values[col] = field(boxes[i % 2], disease, X, col)
-        submitted = st.form_submit_button("Predict risk", type="primary",
-                                          width="stretch")
-    with right:
-        if not submitted:
-            with st.container(border=True):
-                st.markdown("**Result**")
-                st.write("Fill in the details and press **Predict risk**.")
-        else:
-            row = pd.DataFrame([values], columns=X.columns).astype(float)
-            outside = [label(c) for c in X.columns if c not in CHOICES
-                       and pd.notna(row[c][0])
-                       and not X[c].min() <= row[c][0] <= X[c].max()]
-            prob = bundle["model"].predict_proba(row)[0, 1]
-            cut = bundle["threshold"]
-            flagged = prob >= cut
-            tone = "#b42318" if flagged else "#0f766e"
-            status = ("Flagged: follow up with a doctor" if flagged
-                      else "Not flagged")
-            st.markdown(f"""
+if disease == "Diabetes":
+    st.info("This model was trained only on Pima women aged 21 and over.")
+st.caption("Fields start at typical values. Replace them with the patient\u2019s values "
+           "and leave blank what was not measured.")
+left, right = st.columns([2, 1], gap="large")
+with left, st.form(disease):
+    values = {}
+    sections = groups(X)
+    for tab, cols in zip(st.tabs(list(sections)), sections.values()):
+        boxes = tab.columns(2)
+        for i, col in enumerate(cols):
+            values[col] = field(boxes[i % 2], disease, X, col)
+    submitted = st.form_submit_button("Predict risk", type="primary",
+                                      width="stretch")
+with right:
+    if not submitted:
+        with st.container(border=True):
+            st.markdown("**Result**")
+            st.write("Fill in the details and press **Predict risk**.")
+    else:
+        row = pd.DataFrame([values], columns=X.columns).astype(float)
+        outside = [label(c) for c in X.columns if c not in CHOICES
+                   and pd.notna(row[c][0])
+                   and not X[c].min() <= row[c][0] <= X[c].max()]
+        prob = bundle["model"].predict_proba(row)[0, 1]
+        cut = bundle["threshold"]
+        flagged = prob >= cut
+        tone = "#b42318" if flagged else "#0f766e"
+        status = ("Flagged: follow up with a doctor" if flagged
+                  else "Not flagged")
+        st.markdown(f"""
 <div class="result" style="--tone: {tone}">
   <div>Model risk score</div>
   <div class="score">{prob:.0%}</div>
   <div class="status">{status}</div>
   <div class="bar"><div style="width: {prob:.0%}"></div>
-    <span style="left: {cut:.0%}"></span></div>
+<span style="left: {cut:.0%}"></span></div>
   <div class="note">The black line is the flagging level ({cut:.0%}). It is set low to
   miss fewer cases, so many flagged people do not have the disease. A result that is
   not flagged does not rule out disease.</div>
 </div>""", unsafe_allow_html=True)
-            if outside:
-                st.warning("Outside the range seen in training, so the score is "
-                           "unreliable: " + ", ".join(outside))
+        if outside:
+            st.warning("Outside the range seen in training, so the score is "
+                       "unreliable: " + ", ".join(outside))
 
-with model_tab:
+
+@st.dialog("Model performance", width="large")
+def show_performance():
+    cards = st.columns(4)
+    for box, (title, value) in zip(cards, [
+            ("Model", bundle["name"]), ("ROC-AUC", f"{auc:.3f}"),
+            ("Cases caught (recall)", f"{tuned.recall:.0%}"),
+            ("Correct flags (precision)", f"{tuned.precision:.0%}")]):
+        with box.container(border=True):
+            st.caption(title)
+            st.markdown(f"**{value}**")
     left, right = st.columns(2, gap="large")
     with left:
         st.markdown("**Algorithms compared**")
@@ -197,7 +196,9 @@ with model_tab:
         st.caption("How much ROC-AUC drops when an input is shuffled. "
                    "This does not show cause.")
 
-with about_tab:
+
+@st.dialog("About")
+def show_about():
     st.markdown(f"""
 **Data:** {bundle['source']}, {len(X)} patients.
 
@@ -206,3 +207,11 @@ nested cross-validation.
 
 **Limits:** the dataset is small and the model has not been clinically validated.
 """)
+
+
+with st.sidebar.container(key="footer"):
+    first, second = st.columns([3, 2])
+    if first.button("Performance", key="performance", type="tertiary"):
+        show_performance()
+    if second.button("About", key="about", type="tertiary"):
+        show_about()
