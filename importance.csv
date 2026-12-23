@@ -1,0 +1,52 @@
+dataset,feature,auc_drop
+Heart,ca,0.0619
+Heart,thal,0.0301
+Heart,cp,0.0272
+Heart,sex,0.0203
+Heart,exang,0.0106
+Heart,oldpeak,0.0106
+Heart,thalach,0.0095
+Heart,slope,0.0088
+Heart,restecg,0.0008
+Heart,fbs,0.0002
+Heart,trestbps,0.0001
+Heart,age,-0.0004
+Heart,chol,-0.0031
+Diabetes,glucose,0.1624
+Diabetes,bmi,0.0483
+Diabetes,age,0.0177
+Diabetes,pedigree,0.012
+Diabetes,pregnancies,0.0116
+Diabetes,insulin,0.0026
+Diabetes,skin_thickness,0.0021
+Diabetes,blood_pressure,-0.0033
+Breast Cancer,worst texture,0.0054
+Breast Cancer,radius error,0.0026
+Breast Cancer,worst radius,0.002
+Breast Cancer,worst area,0.0019
+Breast Cancer,mean concave points,0.0018
+Breast Cancer,area error,0.0017
+Breast Cancer,compactness error,0.0016
+Breast Cancer,worst perimeter,0.0016
+Breast Cancer,mean concavity,0.0013
+Breast Cancer,worst concave points,0.0013
+Breast Cancer,worst smoothness,0.0012
+Breast Cancer,worst concavity,0.0012
+Breast Cancer,perimeter error,0.0012
+Breast Cancer,fractal dimension error,0.0009
+Breast Cancer,mean texture,0.0008
+Breast Cancer,mean area,0.0005
+Breast Cancer,mean radius,0.0004
+Breast Cancer,mean perimeter,0.0004
+Breast Cancer,worst symmetry,0.0004
+Breast Cancer,mean fractal dimension,0.0004
+Breast Cancer,mean compactness,0.0003
+Breast Cancer,concave points error,0.0003
+Breast Cancer,concavity error,0.0002
+Breast Cancer,worst fractal dimension,0.0002
+Breast Cancer,symmetry error,0.0002
+Breast Cancer,worst compactness,0.0
+Breast Cancer,mean symmetry,-0.0
+Breast Cancer,mean smoothness,-0.0
+Breast Cancer,texture error,-0.0001
+Breast Cancer,smoothness error,-0.0001
