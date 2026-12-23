@@ -12,6 +12,16 @@ Built for CodeAlpha internship Task 4.
 - Warning when an input is outside the range seen in training
 - Model performance and important inputs for each disease
 
+## Example predictions
+These are sample inputs entered in the app to show how it works. They are not real patients
+and do not measure accuracy. Click an image to see all the values.
+
+| Disease | Low risk example | High risk example |
+|---|---|---|
+| Heart disease | <a href="screenshots/heart_low.png"><img src="screenshots/heart_low.png" width="320" alt="Heart disease low risk example"></a> 6%, not flagged | <a href="screenshots/heart_high.png"><img src="screenshots/heart_high.png" width="320" alt="Heart disease high risk example"></a> 97%, flagged |
+| Diabetes | <a href="screenshots/diabetes_low.png"><img src="screenshots/diabetes_low.png" width="320" alt="Diabetes low risk example"></a> 3%, not flagged | <a href="screenshots/diabetes_high.png"><img src="screenshots/diabetes_high.png" width="320" alt="Diabetes high risk example"></a> 74%, flagged |
+| Breast cancer | <a href="screenshots/cancer_low.png"><img src="screenshots/cancer_low.png" width="320" alt="Breast cancer low risk example"></a> 1%, not flagged | <a href="screenshots/cancer_high.png"><img src="screenshots/cancer_high.png" width="320" alt="Breast cancer high risk example"></a> 99%, flagged |
+
 ## Datasets
 | Disease | Patients | Inputs | Source |
 |---|---|---|---|
