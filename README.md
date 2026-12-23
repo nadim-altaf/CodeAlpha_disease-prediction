@@ -62,6 +62,7 @@ To run the tests: `pytest`
 | `subgroups.csv`, `importance.csv` | Results by sex and important inputs |
 | `roc_curves.png` | ROC curves |
 
-## Limitations
-The datasets are small, the diabetes data covers only Pima women, and the models are not
-clinically validated. This project is for learning only and is not a medical diagnosis.
+## Scope and future work
+This is a learning project built on public research datasets and is not for medical diagnosis.
+The diabetes model is based on data from Pima women only. Next steps would be testing on larger,
+more varied patient data and clinical validation.
