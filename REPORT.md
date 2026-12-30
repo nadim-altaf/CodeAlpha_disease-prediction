@@ -58,4 +58,4 @@ The last four columns use the lower threshold. Counts are averages over the 3 re
 - The heart copy has one repeated row, and was not compared row by row with UCI.
 
 ## 7. Future work
-Test on data from another population and explain the result for each patient.
+Test on data from another population.

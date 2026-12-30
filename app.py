@@ -5,6 +5,7 @@ import joblib
 import pandas as pd
 import sklearn
 import streamlit as st
+from sklearn.datasets import load_breast_cancer
 
 HERE = Path(__file__).parent
 DATASETS = {"Heart disease": "Heart", "Diabetes": "Diabetes",
@@ -42,20 +43,71 @@ def label(col):
     return LABELS.get(col, col.capitalize())
 
 
+# Sample values for demonstrations, not real patients
+EXAMPLES = {
+    "Heart disease": {
+        "Low-risk example": dict(age=35, sex=0, cp=2, exang=0, trestbps=115, chol=190, fbs=0,
+                                 restecg=0, thalach=178, oldpeak=0.0, slope=1, ca=0, thal=3),
+        "High-risk example": dict(age=63, sex=1, cp=4, exang=1, trestbps=150, chol=290, fbs=0,
+                                  restecg=2, thalach=115, oldpeak=2.6, slope=2, ca=2, thal=7)},
+    "Diabetes": {
+        "Low-risk example": dict(pregnancies=1, glucose=90, blood_pressure=68, skin_thickness=22,
+                                 insulin=80, bmi=23.5, pedigree=0.25, age=24),
+        "High-risk example": dict(pregnancies=6, glucose=175, blood_pressure=84,
+                                  skin_thickness=35, insulin=220, bmi=36.8, pedigree=0.75,
+                                  age=50)},
+}
+
+
+def typical(X, col):
+    """The most common category, or the median of a measurement."""
+    seen = X[col].dropna()
+    if col in CHOICES:
+        return seen.mode()[0]
+    return (int if col in WHOLE else float)(round(seen.median(), 4))
+
+
+def start_value(X, col):
+    # Often-missing measurements start blank instead of at a made-up value
+    return None if col not in CHOICES and X[col].isna().mean() > 0.02 else typical(X, col)
+
+
+def examples(disease, X):
+    if disease in EXAMPLES:
+        return EXAMPLES[disease]
+    # Breast cancer: middle values of the benign and malignant cases
+    data = load_breast_cancer(as_frame=True)
+    return {name: {c: float(f"{v:.4g}") for c, v in data.data[data.target == code].median().items()}
+            for name, code in [("Low-risk example", 1), ("High-risk example", 0)]}
+
+
+def fill(disease, X, values):
+    """Button callback: put these values into the form."""
+    for col in X.columns:
+        st.session_state[f"{disease}-{col}"] = (
+            start_value(X, col) if values is None else values[col])
+
+
+def effects(model, X, row):
+    """Change in score caused by each input, compared with a typical value in its place."""
+    changed = pd.concat([row] * len(X.columns), ignore_index=True)
+    for i, col in enumerate(X.columns):
+        changed.loc[i, col] = typical(X, col)
+    score = model.predict_proba(row)[0, 1]
+    change = pd.Series(score - model.predict_proba(changed)[:, 1], index=X.columns)
+    change = change[change.abs() >= 0.01]
+    return change.reindex(change.abs().sort_values(ascending=False).index).head(5)
+
+
 def field(box, disease, X, col):
     """Draw one input and return its value."""
-    seen = X[col].dropna()
     key = f"{disease}-{col}"
+    st.session_state.setdefault(key, start_value(X, col))
     if col in CHOICES:
-        options = list(CHOICES[col])
-        return box.selectbox(label(col), options, key=key,
-                             index=options.index(seen.mode()[0]),
+        return box.selectbox(label(col), list(CHOICES[col]), key=key,
                              format_func=CHOICES[col].get)
-    # Often-missing measurements start blank instead of at a made-up value
-    blank = X[col].isna().mean() > 0.02
     kind = int if col in WHOLE else float
-    return box.number_input(label(col), min_value=kind(0), key=key,
-                            value=None if blank else kind(round(seen.median(), 4)),
+    return box.number_input(label(col), min_value=kind(0), key=key, value=None,
                             placeholder="not measured",
                             format="%d" if kind is int else "%.4g")
 
@@ -91,6 +143,8 @@ st.markdown("""
 .factor {font-size: .9rem; margin-bottom: .7rem; --tone: #0f766e;}
 .factor .bar {margin-top: .25rem;}
 .st-key-footer {position: fixed; bottom: 1rem; width: 15rem;}
+.effect {display: flex; justify-content: space-between; gap: .8rem; font-size: .9rem; margin-bottom: .4rem;}
+.effect b {white-space: nowrap;}
 .note {font-size: .85rem; color: #52666e; margin-top: .8rem;}
 </style>
 <div class="hero">
@@ -126,6 +180,11 @@ if disease == "Diabetes":
     st.info("This model was trained only on Pima women aged 21 and over.")
 st.caption("Fields start at typical values. Replace them with the patient\u2019s values "
            "and leave blank what was not measured.")
+buttons = st.columns(3)
+for box, (name, sample) in zip(buttons, examples(disease, X).items()):
+    box.button(name, on_click=fill, args=(disease, X, sample), width="stretch")
+buttons[2].button("Reset", on_click=fill, args=(disease, X, None), width="stretch")
+
 left, right = st.columns([2, 1], gap="large")
 with left, st.form(disease):
     values = {}
@@ -166,6 +225,19 @@ with right:
         if outside:
             st.warning("Outside the range seen in training, so the score is "
                        "unreliable: " + ", ".join(outside))
+        change = effects(bundle["model"], X, row)
+        with st.container(border=True):
+            st.markdown("**What affected this score**")
+            if change.empty:
+                st.caption("No single input changes the score much.")
+            else:
+                st.markdown("".join(
+                    f'<div class="effect"><span>{label(name)}</span>'
+                    f'<b style="color: {"#b42318" if v > 0 else "#0f766e"}">'
+                    f'{"raised" if v > 0 else "lowered"} {abs(v) * 100:.0f} points</b></div>'
+                    for name, v in change.items()), unsafe_allow_html=True)
+                st.caption("Each input is compared with a typical value. Inputs work together, "
+                           "so these do not add up to the score and do not show cause.")
 
 
 @st.dialog("Model performance", width="large")

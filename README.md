@@ -9,6 +9,8 @@ Built for CodeAlpha internship Task 4.
 - Risk score for three diseases, with a clear flagged / not flagged result
 - Four algorithms compared: Logistic Regression, SVM, Random Forest and XGBoost
 - Nested cross-validation for fair testing
+- Shows which inputs raised or lowered each score
+- One-click low-risk and high-risk examples
 - Warning when an input is outside the range seen in training
 - Model performance and important inputs for each disease
 
