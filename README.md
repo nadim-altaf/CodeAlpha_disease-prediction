@@ -11,6 +11,8 @@ Built for CodeAlpha internship Task 4.
 - Nested cross-validation for fair testing
 - Shows which inputs raised or lowered each score
 - One-click low-risk and high-risk examples
+- Screen many patients at once from a CSV file
+- Download a report or the screening results
 - Warning when an input is outside the range seen in training
 - Model performance and important inputs for each disease
 

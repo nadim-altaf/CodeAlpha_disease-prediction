@@ -2,6 +2,9 @@
 from pathlib import Path
 
 import pandas as pd
+import io
+
+import joblib
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -45,3 +48,25 @@ def test_examples_give_low_and_high_scores(disease):
         text = next(m.value for m in app.markdown if "Model risk score" in m.value)
         scores.append(int(text.split('class="score">')[1].split("%")[0]))
     assert scores[0] < 25 < 60 < scores[1]
+
+
+def app_functions():
+    """The helper functions of app.py, without running the page."""
+    source = (ROOT / "app.py").read_text(encoding="utf-8")
+    start, end = source.index("DATASETS = {"), source.index("st.set_page_config")
+    scope = {"pd": pd, "st": __import__("streamlit"), "joblib": joblib}
+    exec(source[start:end], scope)
+    return scope
+
+
+def test_csv_screening_scores_each_row_and_rejects_bad_files():
+    screen_file = app_functions()["screen_file"]
+    bundle = joblib.load(ROOT / "model_heart.joblib")
+    X, model, cut = bundle["features"], bundle["model"], bundle["threshold"]
+    good = X.head(3).to_csv(index=False)
+    out = screen_file(io.StringIO(good), model, X, cut)
+    assert len(out) == 3 and out.risk_score.between(0, 1).all()
+    for bad in [X.head(2).drop(columns="age"), X.head(2).assign(sex=7),
+                X.head(2).assign(age="old")]:
+        with pytest.raises(ValueError):
+            screen_file(io.StringIO(bad.to_csv(index=False)), model, X, cut)
